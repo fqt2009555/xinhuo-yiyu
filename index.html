@@ -429,6 +429,19 @@
     color:#A9C4FF; background:rgba(91,141,239,.14); border:1px solid rgba(91,141,239,.40);
   }
   .ai-mode.off { color:#B7C6F5; background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.17); }
+  /* v6.72：云 LLM 需要登录用户，未登录时在 AI 问答页显示授权入口 */
+  .qa-login {
+    display:block; width:100%; text-align:center; margin:2px 0 12px; padding:11px 14px;
+    border-radius:12px; box-sizing:border-box; cursor:pointer;
+    font-size:calc(12.5px * var(--fz)); font-weight:700;
+    color:#A9C4FF; background:rgba(91,141,239,.12); border:1px solid rgba(91,141,239,.40);
+  }
+  .phone.day .qa-login { color:#1B4EA8; background:rgba(91,141,239,.10); border-color:rgba(91,141,239,.34); }
+  /* v6.73：手机端微信登录为主入口，WorkBuddy 登录作次级入口 */
+  .qa-login.sub {
+    margin-top:-6px; color:#C9D6F2; background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.22);
+  }
+  .phone.day .qa-login.sub { color:#36527F; background:rgba(255,255,255,.62); border-color:rgba(54,82,127,.28); }
   .ai-mode .ai-sw { font-size:calc(13px * var(--fz)); opacity:.60; }
   .phone.day .ai-mode { color:#1B4EA8; background:rgba(91,141,239,.10); border-color:rgba(91,141,239,.34); }
   .phone.day .ai-mode.off { color:#5A6169; background:rgba(16,23,49,.05); border-color:rgba(16,23,49,.15); }
@@ -1601,7 +1614,7 @@
     <span id="navTitle">薪火医语</span>
     <!-- v6.48：版本号挪进顶栏右侧空白区。原来挂在 .phone 上 bottom:6px，
          正好压在底部标签栏的「我的」上（真机截图实测）。 -->
-    <span class="ver" title="构建标识">v6.70</span>
+    <span class="ver" title="构建标识">v6.75</span>
   </div>
 
   <div class="screen" id="screen"></div>
@@ -25029,7 +25042,7 @@ var AI_PUBLIC = window.AI_CONFIG || {
   oauthRelayBaseUrl: '',
   publishableKey: ''
 };
-var AI = { cloud:null, model:'', ready:false, tried:false, busy:false, lastCall:0, lastUsage:null, lastReasoning:'', models:[], modelRates:[], modelIdx:0, rateBlocked:false };
+var AI = { cloud:null, model:'', ready:false, tried:false, busy:false, lastCall:0, lastUsage:null, lastReasoning:'', models:[], modelRates:[], modelIdx:0, rateBlocked:false, authBlocked:false, lastErr:'' };
 /* ===== v6.70：按「积分倍率」从低到高使用模型，倍率 > AI_MAX_RATE 停止模型问答 =====
    平台 models.list() 的 credits 是字符串，形如 "x0.00 credits" / "x0.50" / "x2.20 credits"，
    取 x 后面的数字即倍率。少数模型不带 credits：只放行实测零消耗的快速兜底 hunyuan-chat，
@@ -25189,6 +25202,7 @@ function initAI(){
       AI.cloud.llm.models.list().then(function(models){
         /* v6.70：不再写死候选表，按平台返回的 credits 倍率升序挑模型，
            倍率 >0.5 或倍率未知的一律不调用；全部超限时 rateBlocked=true 并回落本地知识库。 */
+        AI.authBlocked=false; AI.lastErr='';
         var ranked=rankModelsByRate(models);
         AI.models=ranked.models;
         AI.modelRates=ranked.rates;
@@ -25197,9 +25211,15 @@ function initAI(){
         if(AI.models.length){ AI.model=AI.models[0]; AI.ready=true; }
         else { AI.ready=false; }
         updateQaHint();
-      })['catch'](function(){ updateQaHint(); });
+      })['catch'](function(e){
+        var ec=(e && e.error && e.error.code)||(e && e.code)||'';
+        AI.lastErr=ec||'connect_failed';
+        AI.authBlocked=(ec==='login_required'||/^auth_/.test(ec)||(e && e.status===401));
+        AI.ready=false;
+        updateQaHint();
+      });
     }
-  }catch(e){ AI.cloud=null; AI.ready=false; AI.tried=false; updateQaHint(); }
+  }catch(e){ AI.cloud=null; AI.ready=false; AI.tried=false; AI.lastErr='init_failed'; updateQaHint(); }
 }
 /* 防注入：剥离控制字符、限制长度；system 与 user 分离，用户输入绝不进 system */
 function cleanUserInput(q){
@@ -25263,7 +25283,7 @@ function callModel(q, ctx, onChunk){
 function aiErrText(err){
   var code=(err && err.error && err.error.code) || (err && err.code) || '';
   if(AI && /^quota_/.test(code)) return 'AI 服务额度暂时用尽，已为你切换到健康知识库作答。';
-  if(/^auth_/.test(code)) return 'AI 通道校验未通过（当前为本地或未授权环境），已切换到健康知识库作答。';
+  if(code==='login_required'||/^auth_/.test(code)) return 'AI 模型通道未获平台授权（需登录），已切换到健康知识库作答。';
   if(/^(gateway_|model_)/.test(code)) return 'AI 服务暂时不可用，已切换到健康知识库作答，可稍后重试。';
   if(err && err.name==='AbortError') return 'AI 回答超时，已切换到健康知识库作答。';
   return 'AI 连接失败（可能离线），已切换到健康知识库作答。';
@@ -25305,7 +25325,7 @@ function toggleAiMode(){
   if (window.AI_CONFIG && window.AI_CONFIG.FORCE_LOCAL) return;  /* 干净版不提供联网切换 */
   try{ localStorage.setItem(AI_MODE_KEY, aiEnabled()?'local':'ai'); }catch(e){}
   /* v6.63：从「仅本地」切回 AI 时清掉上次失败状态，允许重新连接 */
-  if(aiEnabled()){ AI.tried=false; AI.cloud=null; AI.rateBlocked=false; initAI(); }
+  if(aiEnabled()){ AI.tried=false; AI.cloud=null; AI.rateBlocked=false; AI.authBlocked=false; AI.lastErr=''; initAI(); }
   if(typeof render==='function') render();
   updateQaHint(); qaScroll();
 }
@@ -25316,6 +25336,9 @@ function toggleAiMode(){
 function aiHintText(){
   if (window.AI_CONFIG && window.AI_CONFIG.FORCE_LOCAL)
     return '本地健康知识库 · 院史与科普问答（实时 AI 大模型演示见 WorkBuddy 版链接）';
+  if(typeof AUTH!=='undefined' && AUTH && AUTH.checked && !AUTH.signedIn)
+    return 'AI 模型问答需先登录 · 点下方「微信登录」开启（也可用 WorkBuddy 账号）';
+  if(AI.authBlocked) return 'AI 模型通道未获授权（平台要求登录），已停用模型问答 · 改用本地健康知识库';
   if(AI.rateBlocked) return '当前没有符合倍率上限的可用模型，已停用模型问答 · 改用本地健康知识库';
   if(AI.busy) return 'AI 正在思考，通常 10～20 秒，请稍候…';
   if(!aiEnabled()) return '当前只用本地健康知识库作答 · 点上方「AI 深度问答」可开启联网问答';
@@ -25338,6 +25361,15 @@ function renderQA(){
   html+='<div class="ai-mode'+modeCls+'"'+(isLocal?'':' onclick="toggleAiMode()"')+' title="'+(isLocal?'本地知识库模式':'切换 AI 深度问答')+'">'
       +modeLabel
       +(isLocal?'':'<span class="ai-sw">⇄</span>')+'</div>';
+  /* v6.73：匿名会话无法调用云模型；手机端优先微信登录，WorkBuddy 账号为备选。干净版不显示 */
+  if(!(window.AI_CONFIG && window.AI_CONFIG.FORCE_LOCAL) && typeof AUTH!=='undefined' && AUTH){
+    if(AUTH.err){
+      html+='<div class="qa-login" onclick="wxSignIn()">授权未完成：'+esc(String(AUTH.err).slice(0,36))+' · 点此重试</div>';
+    }else if(AUTH.checked && !AUTH.signedIn){
+      html+='<div class="qa-login" onclick="wxSignIn()">微信登录 · 开启 AI 问答</div>'
+          +'<div class="qa-login sub" onclick="wbSignIn()">使用 WorkBuddy 登录</div>';
+    }
+  }
   /* 新对话 + 轮数上限（v6.40）；记忆承接 + 总结（v6.41）；接近上限温和提醒（v6.46） */
   var rounds=qaRounds(), atLimit=rounds>=QA_MAX_ROUNDS;
   /* 接近上限就提前说，而不是等输入框突然变灰——用户需要时间准备 */
@@ -25584,8 +25616,10 @@ function sendQA(){
   initAI();
   if(!AI.ready){
     var fb=localFallback(rec);
-    var fbTip=AI.rateBlocked?' · 当前没有符合倍率上限的可用模型，已改用本地知识库':'';
-    finish(fb.text, (fb.disclaimer||DISCLAIMER)+fbTip, '健康知识库'+(AI.rateBlocked?'（倍率上限）':''), jumpOf(rec));
+    var fbTip=AI.rateBlocked?' · 当前没有符合倍率上限的可用模型，已改用本地知识库'
+             :(AI.authBlocked?' · AI 模型通道未获授权（平台要求登录），已改用本地知识库':'');
+    var fbSrc='健康知识库'+(AI.rateBlocked?'（倍率上限）':(AI.authBlocked?'（未获授权）':''));
+    finish(fb.text, (fb.disclaimer||DISCLAIMER)+fbTip, fbSrc, jumpOf(rec));
     return;
   }
   /* v6.70 硬闸：真的要发请求前再查一次当前候选倍率，>0.5 立即停止模型问答 */
@@ -25627,6 +25661,8 @@ function sendQA(){
       finish(text, DISCLAIMER, 'AI 生成内容 · 通用科普知识'+usageLabel(), jumpOf(rec));
     })['catch'](function(err){
       if(canSwitch()){ switchModel(); runAI(); return; }
+      var ec=(err && err.error && err.error.code)||(err && err.code)||'';
+      if(ec==='login_required'||/^auth_/.test(ec)){ AI.authBlocked=true; AI.lastErr=ec||'login_required'; }
       var tip=aiErrText(err);
       if(streamed){ bot.streaming=false; }
       var fb3=localFallback(rec);
@@ -25640,6 +25676,97 @@ function sendQA(){
 window.initAI = initAI;
 window.toggleAiMode = toggleAiMode;
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initAI); else setTimeout(initAI,0);
+
+/* ===== v6.72：WorkBuddy 账号登录（云 LLM 网关要求登录用户） =====
+   官方流程：signInWithOAuth 返回授权 URL（不自动跳转）→ 同页 location.assign →
+   平台 Relay 带 code/state/provider 回到本站 → handleWorkBuddyCallback 换取会话。
+   注意：不能 window.open，会丢本地 PKCE proof；回调参数只删 code/state/provider，
+   必须保留 ?sharecode，否则用户回来会 403。 */
+var AUTH = { checked:false, signedIn:false, err:'', busy:false, tries:0 };
+function authSession(r){
+  return (r && r.data && r.data.session) || (r && r.session) || r || null;
+}
+function authClearParams(){
+  try{
+    var u=new URL(location.href);
+    for(var i=0;i<3;i++) u.searchParams.delete(['code','state','provider'][i]);
+    history.replaceState(null,'',u.pathname+u.search+u.hash);
+  }catch(e){}
+}
+function authRestartAI(){
+  AI.tried=false; AI.cloud=null; AI.ready=false;
+  AI.rateBlocked=false; AI.authBlocked=false; AI.lastErr='';
+  initAI();
+  if(typeof render==='function') render();
+  updateQaHint();
+}
+function restoreAuth(){
+  if(window.AI_CONFIG && window.AI_CONFIG.FORCE_LOCAL) return;  /* 干净版零外链 */
+  if(AUTH.checked || AUTH.busy) return;
+  if(!(window.AI && AI.cloud && AI.cloud.auth && AI.cloud.auth.getSession)){
+    if(++AUTH.tries<40) setTimeout(restoreAuth,300);   /* 等异步注入的云 SDK */
+    return;
+  }
+  AUTH.busy=true;
+  (async function(){
+    try{
+      var u=new URL(location.href);
+      if(u.searchParams.has('code') || u.searchParams.has('error')){
+        var provider=u.searchParams.get('provider');
+        if(provider!=='workbuddy' && provider!=='wechat'){ AUTH.err='授权回调缺少有效的登录方式，请重新登录。'; }
+        else{
+          /* 微信回调不能无条件调用：provider 不匹配会直接报错，必须按 provider 选一个 */
+          var hb=(provider==='workbuddy')
+            ? AI.cloud.auth.handleWorkBuddyCallback
+            : AI.cloud.auth.handleWechatWebCallback;
+          if(typeof hb!=='function'){ AUTH.err='暂时无法使用此方式登录。'; }
+          else{
+            var r=await hb.call(AI.cloud.auth);
+            if(r && r.error){ AUTH.err=r.error.message||'授权失败，请重试。'; }
+            else{
+              var s=authSession(r);
+              AUTH.signedIn=!!(s && s.user);
+              if(AUTH.signedIn){ AUTH.err=''; authClearParams(); authRestartAI(); }
+            }
+          }
+        }
+      }else{
+        var q=await AI.cloud.auth.getSession();
+        var s2=authSession(q);
+        AUTH.signedIn=!!(s2 && s2.user);
+      }
+    }catch(e){ AUTH.err=(e && e.message)||'登录状态检查失败'; }
+    AUTH.busy=false; AUTH.checked=true;
+    if(typeof render==='function') render();
+    updateQaHint();
+  })();
+}
+function authSignIn(provider){
+  if(AUTH.busy) return;
+  if(!(window.AI && AI.cloud && AI.cloud.auth && AI.cloud.auth.signInWithOAuth)){
+    AUTH.err='AI 组件尚未就绪，请稍后再点。';
+    if(typeof render==='function') render();
+    return;
+  }
+  AUTH.busy=true;
+  (async function(){
+    try{
+      var back=new URL(location.href);
+      back.pathname='/';
+      for(var i=0;i<3;i++) back.searchParams.delete(['code','state','provider'][i]);
+      var r=await AI.cloud.auth.signInWithOAuth({provider:provider,redirectTo:back.toString()});
+      if(r && r.error){ AUTH.err=r.error.message||'发起登录失败'; AUTH.busy=false; render(); return; }
+      if(r && r.data && r.data.url){ location.assign(r.data.url); return; }
+      AUTH.err='未取得授权地址，请重试'; AUTH.busy=false; render();
+    }catch(e){ AUTH.err=(e && e.message)||'发起登录失败'; AUTH.busy=false; render(); }
+  })();
+}
+function wbSignIn(){ authSignIn('workbuddy'); }
+function wxSignIn(){ authSignIn('wechat'); }
+window.restoreAuth = restoreAuth;
+window.wbSignIn = wbSignIn;
+window.wxSignIn = wxSignIn;
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',restoreAuth); else setTimeout(restoreAuth,0);
 
 var checkedToday = !!state.checkins[dstr()];   /* 以日期集合为准，刷新后仍显示"今日已打卡" */
 /* ===== 健康知识闯关（题库与小程序 utils/quiz.js 同源） ===== */
@@ -26939,7 +27066,7 @@ function timeoutWrong(){
 }
 
 /* 版本号：显示在「我的」页底部，用来确认手机上打开的是不是最新版（缓存排查用） */
-var APP_VER='v6.70';
+var APP_VER='v6.75';
 /* 右下角构建标识跟着版本号走：以前写死在 HTML 里，升版会忘了改，截图对不上号 */
 (function(){
   function sync(){ var el=document.querySelector('.ver'); if(el) el.textContent=APP_VER; }

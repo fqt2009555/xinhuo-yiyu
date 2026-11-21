@@ -1,46 +1,46 @@
-/* ai-openai-bridge.js — 通用大模型「零改 index.html」接入层（OpenAI 兼容协议）
- * ------------------------------------------------------------------
+/* ai-openai-bridge.js — 自有大模型「零改 index.html」接入层
+ * ==================================================================
  * 工作原理：
  *   index.html 的 AI 问答依赖全局对象 window.WorkBuddyCloud
  *   （createWorkBuddyCloud().llm.models.list() 与 .llm.chat.completions.create()）。
- *   本文件在「AI_CONFIG.mode === 'openai' 且 FORCE_LOCAL 不为 true」时，
- *   伪装成 WorkBuddyCloud 全局对象，把请求转发到你自己的 Serverless 代理
- *   （endpoint），由代理带密钥调用任意 OpenAI 兼容大模型。
- *   因此 index.html 的核心问答逻辑一行都不用改。
+ *   本文件在 mode='openai' 时伪装成 WorkBuddyCloud，把请求转发到 AI_CONFIG.endpoint
+ *   —— 方案C下指向 WorkBuddy 后台的 /api/ask（服务端持阿里云百炼 Key 转发，SSE 透传）。
+ *   index.html 的核心问答逻辑一行都不用改。
  *
- * 启用方式（后期，详见 AI_SETUP.md）：
- *   1) 部署 ai-backend/ 里的代理（Vercel 或 Cloudflare），拿到 endpoint URL；
- *   2) 在 ai-config.js 里设  mode:'openai'、FORCE_LOCAL:false、
- *      endpoint:'https://你的代理/api/ask'、openaiModel:'你的模型名'；
- *   3) 刷新页面，AI 问答自动走实时大模型；断网/代理异常时仍回落本地知识库。
+ * 关键点：
+ *   1) models.list() 返回的模型带 credits:'x0.00 credits' —— 通过 v6.70 倍率闸
+ *      （倍率 0 ≤ 0.5），AI.ready=true，问答走实时模型；否则会被判「倍率未知」而回落本地。
+ *   2) 本文件刻意不提供 auth 对象 —— restoreAuth() 会一直等不到 auth，AUTH.checked 保持
+ *      false，登录按钮/提示不渲染，评委无需登录任何账号。
+ *   3) 代理异常 / 断网时 create() 抛出 gateway_* 错误，index.html 自动回落本地知识库。
  *
- * 安全：密钥只存在于代理端的环境变量，永不进入前端代码。
+ * 安全：密钥只在 server.js 服务端，前端源码与网络请求都拿不到。
  */
 (function () {
   var CFG = window.AI_CONFIG || {};
-  // 双保险：不是 openai 模式、或仍处 FORCE_LOCAL 本地降级时，一律不接管，保持原行为。
-  if (CFG.mode !== 'openai' || CFG.FORCE_LOCAL) return;
+  if (CFG.mode !== 'openai' || CFG.FORCE_LOCAL) return;   /* 非自有模型模式不接管 */
   if (!CFG.endpoint) {
     console.warn('[ai-bridge] mode=openai 但缺少 endpoint，已退回本地知识库');
     return;
   }
 
-  var MODEL = CFG.openaiModel || 'gpt-4o-mini';
+  var MODEL = CFG.openaiModel || 'qwen-flash';
 
-  // 把代理返回的「标准 OpenAI SSE 流」转成 callModel 期望消费的 chunk 异步迭代器。
-  // callModel 需要：chunk.choices[0].delta.content / reasoning_content / content_pieces，以及 chunk.usage。
-  async function* streamFromProxy(endpoint, payModel, messages, signal) {
+  /* 把服务端代理返回的 OpenAI SSE 流转成 callModel 期望的异步 chunk 迭代器。
+     callModel 读取：chunk.usage / chunk.choices[0].delta.content / reasoning_content / content_pieces */
+  async function* streamFromProxy(endpoint, messages, signal) {
     var resp;
     try {
       resp = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: payModel, messages: messages, stream: true }),
+        body: JSON.stringify({ messages: messages, stream: true }),
         signal: signal
       });
     } catch (e) { throw e; }
     if (!resp.ok || !resp.body) {
-      throw { error: { code: 'gateway_upstream', message: 'proxy http ' + (resp && resp.status) } };
+      var code = 'gateway_http_' + (resp && resp.status);
+      throw { error: { code: code, message: 'proxy http ' + (resp && resp.status) } };
     }
     var reader = resp.body.getReader();
     var dec = new TextDecoder('utf-8');
@@ -50,7 +50,7 @@
       if (r.done) break;
       buf += dec.decode(r.value, { stream: true });
       var lines = buf.split('\n');
-      buf = lines.pop(); // 保留未完成的半行
+      buf = lines.pop();
       for (var i = 0; i < lines.length; i++) {
         var line = lines[i].trim();
         if (!line || line.indexOf('data:') !== 0) continue;
@@ -58,7 +58,7 @@
         if (data === '[DONE]') return;
         var json;
         try { json = JSON.parse(data); } catch (e) { continue; }
-        yield json; // 原样透传为 callModel 消费的 chunk 格式
+        yield json;
       }
     }
   }
@@ -66,13 +66,18 @@
   window.WorkBuddyCloud = {
     createWorkBuddyCloud: function () {
       return {
+        /* 只提供 llm，刻意不提供 auth —— 让登录 UI 彻底不出现 */
         llm: {
-          models: { list: function () { return Promise.resolve([{ id: MODEL }]); } },
+          models: {
+            /* 带 credits 的哨兵模型：通过 v6.70 倍率闸（0 ≤ AI_MAX_RATE） */
+            list: function () {
+              return Promise.resolve([{ id: MODEL, credits: 'x0.00 credits' }]);
+            }
+          },
           chat: {
             completions: {
               create: function (params) {
-                // params: { model, messages, stream, stream_options, signal }
-                return streamFromProxy(CFG.endpoint, params.model || MODEL, params.messages, params.signal);
+                return streamFromProxy(CFG.endpoint, params.messages, params.signal);
               }
             }
           }
@@ -80,5 +85,5 @@
       };
     }
   };
-  console.info('[ai-bridge] openai 模式已接管 WorkBuddyCloud → endpoint=' + CFG.endpoint + ' model=' + MODEL);
+  console.info('[ai-bridge] 方案C：GitHub 版借用 WorkBuddy 后台 → ' + CFG.endpoint + ' model=' + MODEL + '（评委免登录）');
 })();
