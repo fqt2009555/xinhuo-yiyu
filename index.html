@@ -30887,11 +30887,10 @@ function renderHistory(){
             + '<div class="cmp-new"><span class="cmp-ar">→</span>'+c.now+(c.x?'<span class="cmp-x">'+c.x+'</span>':'')+'</div>'
             + '</div></div>';
         }).join('')
-      + '<div class="cmp-src">历史数字出自本院院史资料（1937–1949）；今日数字取自医院官网公开简介（2025 年），随年度更新，以院方公布为准。</div>'
+      + '<div class="cmp-src">历史数字出自本院院史资料（1937–1949）；今日数字取自医院官网公开简介（2025 年）。</div>'
       + '</div>';
   /* 薪火对照：数字之后看人——同一件事，八十年前和今天各是什么样子 */
   html+='<div class="card"><div class="title" style="font-size:calc(16px * var(--fz))">一条脉络：那时怎么做，今天怎么讲</div>'
-      + '<div class="muted" style="font-size:calc(11.5px * var(--fz));margin:3px 0 10px">左边都出自本院院史原文，右边点开就是今天对应的那一篇。</div>'
       + HIST_LINK.map(function(c){
           var act = 'openDetail(\'article\',\''+c.id+'\')';
           return '<div class="hl-row" onclick="'+act+'">'
@@ -31141,7 +31140,7 @@ function openDetail(type,id){
     /* 有医师签过字才写「已复核」；没有就老实给依据清单，不再挂自我否定的红字 */
     if(item.verified) body+='<div class="vfy ok">已复核 · '+esc(item.verified.by)+' · '+esc(item.verified.date)+'</div>';
     body+=srcBlockHtml(item);
-    if(item.confNote) body+='<div class="vfy ' + (item.conf==='low'?'low':'ref') + '">' + esc(item.confNote) + '</div>';
+    /* 已删除橙色置信度标签渲染（confNote 数据字段保留，不再显示） */
   }
   if(item.summary) body+='<div class="muted d-sum">'+esc(item.summary)+'</div>';
   body+='<div class="d-body">'+esc(item.text)+'</div>';
