@@ -31292,7 +31292,7 @@ function spEnvState(){ return spIsWeixin()?'weixin':(spSupported()?'ok':'noapi')
 function spEnvReason(st){
   /* v6.53-p3：作品以「链接在系统浏览器打开」为呈现方式，系统浏览器原生
      支持 speechSynthesis，所有语音播报由系统朗读；微信只是兜底环境。 */
-  if(st==='weixin') return '微信内置浏览器会屏蔽系统朗读语音；本页已内置 AI 合成语音，院史 / 板块 / 代表文章点喇叭即可直接听。其余内容请复制下方链接，在手机自带浏览器（Safari / Chrome）打开，所有语音由系统朗读。';
+  if(st==='weixin') return '微信内置浏览器会屏蔽系统朗读；核心内容已内置 AI 合成语音可直接听，其余内容请用系统浏览器打开。';
   if(st==='noapi')  return '当前浏览器没有语音朗读（speechSynthesis）能力。';
   if(spIsIOS())     return 'iPhone / iPad 可能还没下载中文朗读语音包，或手机正处于静音。';
   return '系统可能缺少中文语音引擎，或手机处于静音 / 媒体音量为 0。';
@@ -31507,18 +31507,15 @@ function spGuide(intro){
     h+='<div style="font-size:calc(18px * var(--fz));font-weight:700;margin-bottom:8px">🔊 语音伴读说明</div>';
     h+='<div style="color:#B7C6F5;margin-bottom:14px">'+esc(spEnvReason(st))+'</div>';
     if(intro) h+='<div style="color:#FFD27A;margin-bottom:12px">'+esc(String(intro).slice(0,120))+'</div>';
-    /* v6.53-p2：明确告知语音是 AI 合成，且微信里核心内容已能直接听 */
+    /* 语音说明精简，只留两点——核心能听 + 其余用系统浏览器 */
     h+='<div style="background:rgba(59,111,224,.14);border:1px solid rgba(143,168,239,.3);'
       +'border-radius:10px;padding:9px 11px;margin-bottom:12px;color:#CFDDFF">'
-      +'✅ 院史、六大板块、代表文章已内置 <b>AI 合成语音</b>（mp3 音频文件），微信里点 🔊 即可直接听，无需换浏览器。</div>';
+      +'✅ 院史、六大板块、代表文章已内置 <b>AI 合成语音</b>，微信里点 🔊 即可直接听。</div>';
     h+='<div style="border-top:1px solid rgba(143,168,239,.22);padding-top:12px;margin-bottom:12px">';
-    h+='<div style="font-weight:600;margin-bottom:6px">其余内容按下面顺序试一次：</div>';
-    h+='<div>1. '+(st==='weixin'
-        ? '核心内容直接点 🔊 听；其余内容点右上角「···」→「在浏览器打开」，或复制下方链接粘贴到 Safari / Chrome。'
-        : '用手机自带的 Safari / Chrome 打开本页，别在 App 内置浏览器里看。')+'</div>';
-    h+='<div>2. 关闭静音键、把媒体音量调高，再点「测试手机声音」。</div>';
-    h+='<div>3. iPhone 需在「设置 → 辅助功能 → 朗读内容 → 声音」下载中文语音包。</div>';
-    h+='<div>4. 仍不行就换 Chrome / Edge / Safari；电脑浏览器上语音最稳定。</div>';
+    h+='<div>其余内容：'+(st==='weixin'
+        ? '点右上角「···」→「在浏览器打开」，或复制下方链接用 Safari / Chrome 打开。'
+        : '请用手机自带浏览器（Safari / Chrome）打开本页。')+'</div>';
+    h+='<div>听不到时：关闭静音、调高音量，点下方「测试手机声音」。</div>';
     h+='</div>';
     h+='<div style="word-break:break-all;user-select:all;-webkit-user-select:all;background:rgba(255,255,255,.06);'
       +'border:1px solid rgba(143,168,239,.25);border-radius:10px;padding:9px 10px;'
