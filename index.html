@@ -86,7 +86,7 @@
   /* ===== 3D 科普星系（内嵌，直接渲染，无外部文件） ===== */
   .galaxy-layer {
     flex: 1; display: none; position: relative; overflow: hidden; user-select: none;
-    background: radial-gradient(120% 95% at 50% 32%, #221a52 0%, #0d0a28 50%, #0B0E26 100%);
+    background: radial-gradient(120% 95% at 50% 32%, #2f2668 0%, #171239 50%, #0B0E26 100%);
   }
   .galaxy-layer.on { display: block; }
   #sky { display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
@@ -205,7 +205,14 @@
   .gl-item {
     display:inline-flex; align-items:center; gap:4px;
     font-size:calc(10px * var(--fz)); font-weight:600; letter-spacing:.3px; white-space:nowrap;
+    /* 图例父层为 pointer-events:none 以便穿透拖拽星图；这里单独开启点击，
+       让六个板块名成为直达对应星球板块的入口。 */
+    pointer-events:auto; cursor:pointer;
+    padding:1px 3px; margin:-1px -3px; border-radius:5px;
+    transition:background .15s ease, transform .15s ease;
   }
+  .gl-item:hover { background:rgba(160,175,255,.18); transform:translateY(-1px); }
+  .gl-item:active { transform:translateY(0); }
   .gl-item i {
     width:7px; height:7px; border-radius:50%; flex-shrink:0; display:inline-block;
   }
@@ -1636,12 +1643,12 @@
       <span class="gs-tag">分类</span>
     </div>
     <div class="g-legend">
-      <span class="gl-item" style="color:#FF7A59"><i style="background:#FF7A59"></i>急救守护</span>
-      <span class="gl-item" style="color:#46D6B3"><i style="background:#46D6B3"></i>保健小知识</span>
-      <span class="gl-item" style="color:#FFB627"><i style="background:#FFB627"></i>健康辟谣</span>
-      <span class="gl-item" style="color:#5B8DEF"><i style="background:#5B8DEF"></i>就医小技巧</span>
-      <span class="gl-item" style="color:#B98BF5"><i style="background:#B98BF5"></i>心灵舒缓</span>
-      <span class="gl-item" style="color:#C0392B"><i style="background:#C0392B"></i>抗战迁陕</span>
+      <span class="gl-item" onclick="goPlanet(0)" style="color:#FF7A59"><i style="background:#FF7A59"></i>急救守护</span>
+      <span class="gl-item" onclick="goPlanet(1)" style="color:#46D6B3"><i style="background:#46D6B3"></i>保健小知识</span>
+      <span class="gl-item" onclick="goPlanet(2)" style="color:#FFB627"><i style="background:#FFB627"></i>健康辟谣</span>
+      <span class="gl-item" onclick="goPlanet(3)" style="color:#5B8DEF"><i style="background:#5B8DEF"></i>就医小技巧</span>
+      <span class="gl-item" onclick="goPlanet(4)" style="color:#B98BF5"><i style="background:#B98BF5"></i>心灵舒缓</span>
+      <span class="gl-item" onclick="goPlanet(5)" style="color:#C0392B"><i style="background:#C0392B"></i>抗战迁陕</span>
     </div>
     <div class="g-hint">
       拖拽旋转视角 · 滚轮/双指缩放
@@ -9979,9 +9986,11 @@ function initGalaxy(){
     for(var y=0;y<S;y++){
       for(var x=0;x<S;x++){
         var u=x/(S-1), v=y/(S-1), t=v;
-        var r0 = t<0.5 ? 20+(14-20)*(t/0.5) : 14+(11-14)*((t-0.5)/0.5);
-        var g0 = t<0.5 ? 26+(18-26)*(t/0.5) : 18+(14-18)*((t-0.5)/0.5);
-        var b0 = t<0.5 ? 64+(52-64)*(t/0.5) : 52+(38-52)*((t-0.5)/0.5);
+        /* 背景适度提亮：原 20/26/64 → 11/14/38 过暗，改为 30/38/90 → 17/22/56，
+           仍保持深空观感与星点、文字的对比度。 */
+        var r0 = t<0.5 ? 30+(22-30)*(t/0.5) : 22+(17-22)*((t-0.5)/0.5);
+        var g0 = t<0.5 ? 38+(28-38)*(t/0.5) : 28+(22-28)*((t-0.5)/0.5);
+        var b0 = t<0.5 ? 90+(74-90)*(t/0.5) : 74+(56-74)*((t-0.5)/0.5);
         var dx=(u-0.5)*1.6, dy=v-0.44;
         var warm=Math.max(0, 1-Math.sqrt(dx*dx+dy*dy)/0.40)*0.10;
         var i=(y*S+x)*4;
@@ -25658,7 +25667,7 @@ function sendQA(){
       var text=full||streamed;
       if(!text && canSwitch()){ switchModel(); runAI(); return; }
       if(!text){ var fb2=localFallback(rec); finish(fb2.text, fb2.disclaimer||DISCLAIMER, '健康知识库（AI 空响应降级）', jumpOf(rec)); return; }
-      finish(text, DISCLAIMER, 'AI 生成内容 · 通用科普知识'+usageLabel(), jumpOf(rec));
+      finish(text, DISCLAIMER, '', jumpOf(rec));
     })['catch'](function(err){
       if(canSwitch()){ switchModel(); runAI(); return; }
       var ec=(err && err.error && err.error.code)||(err && err.code)||'';
@@ -30675,6 +30684,10 @@ function startCampTask(){
   if(campDoneToday()){
     alert('今日任务已完成 ✓ 明天继续第 '+Math.min(campDayNo()+1,CAMP_DAYS)+' 天'); return;
   }
+  /* 「我的」页也放了体验营打卡卡：从这里点「完成今日任务」时先切回互动页的
+     闯关模式，否则 Q 状态设好了却仍停在「我的」，答题区渲染不出来。 */
+  uiMode='quiz';
+  if(current!=='fun') current='fun';
   var pl=campPlan();
   /* v6.69 全库通刷：当天题目固定取第 n 段 35 题，不随机、不混入错题，
      保证 14 天把 490 道题不重不漏做一遍；错题仍进错题本，用「错题重练」单独复习。
@@ -31035,6 +31048,9 @@ function renderProfile(){
           : '最强 '+P_SHORT[top.i]+' '+top.score+' 分 · 最需补 '+P_SHORT[low.i]+' '+low.score+' 分。')
       + '掌握度 = 该板块答题正确率 ×80% + 阅读覆盖 ×20%。</div></div>';
   html+='<div class="card"><div class="title" style="font-size:calc(16px * var(--fz))">学习记录</div><div class="heat-wrap">'+heatHtml()+'</div></div>';
+  /* 14 天体验营打卡卡也放进「我的」：学习数据与打卡入口聚在一处，
+     点「完成今日任务」由 startCampTask 自动切回互动页答题。 */
+  if(typeof campProgressHtml==='function') html+=campProgressHtml();
   if(typeof ckCardHtml==='function') html+=ckCardHtml();
   html+='<div class="card"><div class="title">我的收藏</div>'+(favList.length===0?'<div class="muted">还没有收藏，去科普库点点收藏吧～</div>':
       '<div class="fav-search"><input id="favInp" placeholder="在收藏里搜索（如：烫伤、血压）" value="'+esc(favKw)+'" oninput="onFavInput(this.value)"><span class="fav-clr" id="favClr" onclick="onFavInput(\'\')">×</span></div>'
@@ -32228,6 +32244,13 @@ window.openTopicItem = function(id){
   openDetail('article', id);
 };
 
+/* 科普库图例六个板块名 → 直达对应星球板块。
+   从图例点进去与「点星球再点查看全部」落到同一个板块知识库；
+   不在科普库页时先切过去，保证返回来源正确。 */
+window.goPlanet = function(idx){
+  if (typeof goTab === 'function' && current !== 'home') goTab('home');
+  if (typeof openTopicList === 'function') openTopicList(idx);
+};
 window.openTopicList = function(idx){
   var P = PLANETS[idx];
   if (!P) return;
