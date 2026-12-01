@@ -787,6 +787,46 @@
   .row:last-child { border-bottom:none; }
   .foot { text-align:center; font-size:calc(11px * var(--fz)); margin-top:14px; color:var(--muted); }
 
+  /* ===== 添加到手机桌面（v6.76） =====
+     manifest / sw.js / 图标早就齐了，浏览器一直认它是「可安装应用」，
+     但页面上没有任何入口——用户不知道能装，能力等于不存在。
+     这张卡只做一件事：让人一眼看到「可以装」，并且点了就告诉他怎么装。 */
+  .hm-row { display:flex; align-items:center; gap:12px; }
+  .hm-ico { width:44px; height:44px; flex:0 0 44px; border-radius:13px;
+    background:linear-gradient(145deg,#2F2668,#191243); border:1px solid var(--stroke-hi);
+    display:flex; align-items:center; justify-content:center; font-size:calc(20px * var(--fz)); line-height:1; }
+  .hm-main { flex:1 1 auto; min-width:0; }
+  .hm-t { font-size:calc(15px * var(--fz)); font-weight:600; color:var(--text); }
+  .hm-s { font-size:calc(12px * var(--fz)); color:var(--muted); margin-top:3px; line-height:1.5; }
+  .hm-btn { flex:0 0 auto; margin-left:6px; padding:9px 15px; border-radius:999px; font-weight:600; white-space:nowrap;
+    font-size:calc(13px * var(--fz)); color:#fff; cursor:pointer;
+    background:linear-gradient(90deg,#5B8DEF,#8B5CF6); box-shadow:0 0 14px rgba(91,141,239,.30); }
+  .hm-btn.done { background:rgba(255,210,122,.14); color:#FFD27A; box-shadow:none; border:1px solid rgba(255,210,122,.45); }
+  /* 引导弹层：盖在详情遮罩与新手引导之上，止于手机外框内 */
+  .hm-ov { position:absolute; inset:0; z-index:70; display:none; align-items:flex-end; }
+  .hm-ov.show { display:flex; }
+  .hm-mask { position:absolute; inset:0; background:rgba(6,8,22,.66); }
+  .hm-sheet { position:relative; width:100%; max-height:86%; overflow:auto;
+    background:linear-gradient(180deg,#1A2050,#131839); border-top:1px solid var(--stroke-hi);
+    border-radius:20px 20px 0 0; padding:20px 20px calc(18px + env(safe-area-inset-bottom, 0px));
+    box-shadow:0 -12px 40px rgba(0,0,0,.45); }
+  .hm-h { font-size:calc(17px * var(--fz)); font-weight:700; color:var(--text); }
+  .hm-steps { margin:14px 0 0; padding:0; list-style:none; counter-reset:hs; }
+  .hm-steps li { counter-increment:hs; position:relative; padding:0 0 12px 30px;
+    font-size:calc(13px * var(--fz)); color:var(--text-sub); line-height:1.6; }
+  .hm-steps li:before { content:counter(hs); position:absolute; left:0; top:1px;
+    width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:calc(11px * var(--fz)); font-weight:700; color:#FFD27A;
+    background:rgba(245,166,35,.16); border:1px solid rgba(245,166,35,.45); }
+  .hm-tip { margin-top:2px; font-size:calc(12px * var(--fz)); color:var(--muted); line-height:1.6; }
+  .hm-acts { display:flex; gap:10px; margin-top:14px; }
+  .hm-acts .btn { flex:1; }
+  .hm-acts .btn-ghost { flex:1; padding:12px 0; border-radius:999px; text-align:center; cursor:pointer;
+    border:1px solid var(--stroke-hi); color:var(--text-sub); font-size:calc(14px * var(--fz)); }
+  .phone.day .hm-sheet { background:linear-gradient(180deg,#FFFFFF,#EFF3FB); }
+  .phone.day .hm-mask { background:rgba(20,30,60,.42); }
+  .phone.day .hm-ico { background:linear-gradient(145deg,#E8EEFB,#D9E3F6); }
+
   /* 底部 Tab */
   .tabbar { height:58px; background:#0B0E26; border-top:1px solid rgba(160,175,255,.12); display:flex; z-index:2; }
   .tab { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:calc(11px * var(--fz)); color:var(--muted); cursor:pointer; }
@@ -1476,6 +1516,14 @@
   .gd-row { display:flex; justify-content:space-between; align-items:center; margin-top:10px; font-size:calc(12px * var(--fz)); color:var(--muted); }
   .gd-row span { cursor:pointer; padding:5px 2px; }
   .gd-row span:active { color:var(--text-sub); }
+  /* v6.78 极简步：图标 + 一个按钮 + 一行「跳过」，整块居中，不再把按钮钉在屏幕底部 */
+  .gd-min { flex:1 1 auto; min-height:0; display:flex; flex-direction:column;
+    justify-content:center; align-items:center; padding-bottom:6vh; }
+  .gd-min .gd-fig { margin-bottom:30px; }
+  .gd-min .gd-actions { margin-top:0; padding-top:0; width:100%; }
+  .gd-skip { margin-top:16px; text-align:center; font-size:calc(12.5px * var(--fz));
+    color:var(--muted); cursor:pointer; padding:8px; }
+  .gd-skip:active { color:var(--text-sub); }
   /* 日间模式 */
   .phone.day .gd { background:radial-gradient(132% 86% at 50% -12%, #F6F9FF 0%, #E9EFFA 58%, #DDE4F2 100%); }
   .phone.day .gd-brand { color:#44506E; }
@@ -1621,7 +1669,7 @@
     <span id="navTitle">薪火医语</span>
     <!-- v6.48：版本号挪进顶栏右侧空白区。原来挂在 .phone 上 bottom:6px，
          正好压在底部标签栏的「我的」上（真机截图实测）。 -->
-    <span class="ver" title="构建标识">v6.75</span>
+    <span class="ver" title="构建标识">v6.78</span>
   </div>
 
   <div class="screen" id="screen"></div>
@@ -1677,6 +1725,19 @@
 
   <!-- 新手引导：盖在 tabbar 之上、加载页之下；首次进入自动弹出 -->
   <div class="gd" id="gdWrap"><div class="gd-in" id="gdBody"></div></div>
+
+  <!-- 添加到手机桌面：引导弹层。步骤文案与按钮由 hmEntry() 按平台动态填，
+       微信 / iOS Safari / 安卓 Chrome / 桌面浏览器的操作路径完全不同，
+       写死一套等于对三种人都说错话。 -->
+  <div class="hm-ov" id="hmOv">
+    <div class="hm-mask" onclick="hmClose()"></div>
+    <div class="hm-sheet">
+      <div class="hm-h" id="hmTitle">添加到手机桌面</div>
+      <ol class="hm-steps" id="hmSteps"></ol>
+      <div class="hm-tip" id="hmTip"></div>
+      <div class="hm-acts" id="hmActs"><div class="btn-ghost" onclick="hmClose()">知道了</div></div>
+    </div>
+  </div>
 
   <!-- 院庆徽记（矢量）：外环 + 刻度 + 环形院名 + 1937·2026 + 中心水滴。
        原来用 512px 的 emblem.png，引导页只占 136px 时环上小字只剩 5px 高、线宽 0.5px，
@@ -27075,7 +27136,7 @@ function timeoutWrong(){
 }
 
 /* 版本号：显示在「我的」页底部，用来确认手机上打开的是不是最新版（缓存排查用） */
-var APP_VER='v6.75';
+var APP_VER='v6.78';
 /* 右下角构建标识跟着版本号走：以前写死在 HTML 里，升版会忘了改，截图对不上号 */
 (function(){
   function sync(){ var el=document.querySelector('.ver'); if(el) el.textContent=APP_VER; }
@@ -31052,6 +31113,9 @@ function renderProfile(){
      点「完成今日任务」由 startCampTask 自动切回互动页答题。 */
   if(typeof campProgressHtml==='function') html+=campProgressHtml();
   if(typeof ckCardHtml==='function') html+=ckCardHtml();
+  /* v6.76：添加到手机桌面。放在打卡卡之后、收藏之前 —— 前面是「学了多少」，
+     这里是「怎么把入口装到桌面」，都属于「下次还来」这件事。 */
+  if(typeof hmCardHtml==='function') html+=hmCardHtml();
   html+='<div class="card"><div class="title">我的收藏</div>'+(favList.length===0?'<div class="muted">还没有收藏，去科普库点点收藏吧～</div>':
       '<div class="fav-search"><input id="favInp" placeholder="在收藏里搜索（如：烫伤、血压）" value="'+esc(favKw)+'" oninput="onFavInput(this.value)"><span class="fav-clr" id="favClr" onclick="onFavInput(\'\')">×</span></div>'
       + '<div id="favListBox">'+favItemsHtml()+'</div>')
@@ -32398,6 +32462,181 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 </script>
 
+<script>
+/* ===== 添加到手机桌面（v6.76） =====
+ * 为什么单独做一层：manifest、sw.js、icon-*、apple-touch-icon 早就在了，
+ * 浏览器确实把它当「可安装应用」，但页面里没有任何入口 —— 不知道要装的用户
+ * 永远装不上，能力摆在那里也不会自己发生。
+ *
+ * 设计取舍：
+ * 1) 平台差异必须分开说。微信内置浏览器不能装（得先「在浏览器打开」），
+ *    iOS 只有 Safari 能「添加到主屏幕」，安卓 Chrome 才有一键安装框 ——
+ *    笼统写「点菜单添加到桌面」，三种人里两种照着做都会失败。
+ * 2) 安卓优先走系统安装框（beforeinstallprompt），那是真正装成独立应用；
+ *    拿不到才退化成文字引导，不硬装。
+ * 3) 不加任何缓存、不写 localStorage：装没装由浏览器状态判断，
+ *    不在本地存标记，避免「以为装过了」和实际不一致。
+ */
+(function () {
+  var M = { defer: null, installed: false, standalone: false };
+
+  function mq(q) { try { return !!(window.matchMedia && window.matchMedia(q).matches); } catch (e) { return false; } }
+
+  /* 独立窗口打开 = 已经从桌面图标进来了。fullscreen 一并算上，manifest 里
+     display_override 允许它退到全屏模式。 */
+  M.standalone = mq('(display-mode: standalone)') || mq('(display-mode: fullscreen)') || navigator.standalone === true;
+
+  function env() {
+    var ua = navigator.userAgent || '';
+    var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    return {
+      wx: /MicroMessenger/i.test(ua),
+      ios: ios,
+      android: /Android/i.test(ua),
+      /* iOS 上只有 Safari 本身支持「添加到主屏幕」，Chrome / QQ / UC / 微信内都不行 */
+      safari: ios && !/CriOS|FxiOS|EdgiOS|OPiOS|Mercury|UCBrowser|QQBrowser|MicroMessenger/i.test(ua)
+    };
+  }
+
+  function status() {
+    if (M.installed || M.standalone) return 'done';
+    var e = env();
+    if (e.wx) return 'wx';
+    if (M.defer) return 'go';        /* 能一键调起系统安装框 */
+    if (e.ios) return 'ios';
+    return 'manual';
+  }
+
+  /* 状态变了要把「我的」页重画一遍，否则卡片上的文案还停在旧状态。
+     只在这个 tab 下重画，避免打扰用户当前所在页面。 */
+  function refresh() {
+    try {
+      if (typeof current !== 'undefined' && current === 'profile' && typeof render === 'function') render();
+    } catch (e) {}
+  }
+
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();              /* 拦下浏览器自带横幅，改由卡片按钮触发，时机可控 */
+    M.defer = e;
+    refresh();
+  });
+  window.addEventListener('appinstalled', function () {
+    M.defer = null; M.installed = true; M.standalone = true;
+    refresh();
+  });
+
+  window.hmCardHtml = function () {
+    var s = status(), done = (s === 'done');
+    var sub = {
+      done: '已在桌面运行，全屏无地址栏。',
+      go: '装到桌面，一点直达。',
+      wx: '需先在浏览器打开才能添加。',
+      ios: 'Safari 分享 → 添加到主屏幕。',
+      manual: '浏览器菜单 → 添加到主屏幕。'
+    }[s] || '';
+    return '<div class="card"><div class="hm-row">'
+      + '<div class="hm-ico">' + (done ? '✓' : '📲') + '</div>'
+      + '<div class="hm-main"><div class="hm-t">添加到手机桌面</div>'
+      + '<div class="hm-s">' + sub + '</div></div>'
+      + '<div class="hm-btn' + (done ? ' done' : '') + '" onclick="hmEntry()">'
+      + (done ? '已添加' : '去添加') + '</div>'
+      + '</div></div>';
+  };
+
+  function panel(title, steps, tip, extra) {
+    var ov = document.getElementById('hmOv');
+    if (!ov) return;
+    document.getElementById('hmTitle').textContent = title;
+    document.getElementById('hmSteps').innerHTML = steps.map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    document.getElementById('hmTip').innerHTML = tip || '';
+    document.getElementById('hmActs').innerHTML = (extra || '') + '<div class="btn-ghost" onclick="hmClose()">知道了</div>';
+    ov.classList.add('show');
+  }
+
+  window.hmClose = function () {
+    var ov = document.getElementById('hmOv');
+    if (ov) ov.classList.remove('show');
+  };
+
+  window.hmCopyLink = function (el) {
+    var u = location.href;
+    var done = function () { if (el) el.textContent = '已复制，去浏览器粘贴'; };
+    var fallback = function () {
+      if (typeof copyText === 'function') { copyText(u).then(done, done); } else { done(); }
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(u).then(done, fallback);
+        return;
+      }
+    } catch (e) {}
+    fallback();
+  };
+
+  window.hmEntry = function () {
+    var e = env(), s = status();
+
+    if (s === 'done') {
+      panel('已经装到桌面了',
+        ['回到主屏（或应用列表），找到「薪火医语」的图标，点开就是全屏独立窗口。'],
+        '找不到图标时，先看最后一屏，或应用文件夹的「更多」里 —— 安卓部分机型不会自动放到第一屏。');
+      return;
+    }
+
+    /* 安卓 / 桌面 Chromium：直接调系统安装框，一步到位 */
+    if (s === 'go' && M.defer) {
+      var d = M.defer;
+      M.defer = null;                 /* 这个弹窗只能调一次，先清空，避免重复点报错 */
+      try { d.prompt(); } catch (err) {}
+      if (d.userChoice && d.userChoice.then) {
+        d.userChoice.then(function (r) {
+          if (r && r.outcome === 'accepted') { M.installed = true; M.standalone = true; }
+          refresh();
+        });
+      }
+      return;
+    }
+
+    if (e.wx) {
+      panel('先换到浏览器打开',
+        ['点右上角的「···」', '选「在浏览器打开」', '在浏览器里再用菜单「添加到主屏幕」'],
+        '微信内置浏览器不允许把网页装到桌面，必须换成系统浏览器。也可以复制链接，粘到浏览器地址栏再打开。',
+        '<div class="btn" onclick="hmCopyLink(this)">复制链接</div>');
+      return;
+    }
+
+    if (e.ios && !e.safari) {
+      panel('请先用 Safari 打开',
+        ['把链接复制出来', '粘贴到 Safari 地址栏打开', '再按下一步操作添加'],
+        'iPhone 上只有 Safari 支持「添加到主屏幕」，Chrome、QQ、UC 等都不行。',
+        '<div class="btn" onclick="hmCopyLink(this)">复制链接</div>');
+      return;
+    }
+
+    if (e.ios) {
+      panel('添加到 iPhone 主屏幕',
+        ['确认是用 Safari 打开的', '点底部中间的「分享」按钮（方框 + 向上箭头）', '在菜单里往下滑，选「添加到主屏幕」', '右上角点「添加」'],
+        '添加后主屏会出现「薪火医语」图标，打开时没有地址栏，和 App 一样。',
+        '');
+      return;
+    }
+
+    if (e.android) {
+      panel('添加到安卓主屏幕',
+        ['点浏览器右上角的菜单（三个点）', '选「添加到主屏幕」或「安装应用」', '确认添加'],
+        '不同浏览器菜单文字略有差别，找「添加到主屏幕 / 添加到桌面」即可。',
+        '');
+      return;
+    }
+
+    panel('添加到电脑桌面',
+      ['点地址栏右侧的安装图标（⊕ 或显示器图案）', '或在浏览器菜单里选「安装薪火医语」/「创建快捷方式」'],
+      '装好后会以独立窗口打开，不再带地址栏。',
+      '');
+  };
+})();
+</script>
+
 
 <script>
 /* ===== 启动加载页控制 =====
@@ -32747,12 +32986,15 @@ else setTimeout(ckBoot, 0);
    v6.68：「我的」页工具箱与家庭急救卡整块下线，第 5 步不再介绍长图保存 / 转发；
           第 6 步备份码仍是唯一的记录迁移方式。
    v6.69：14 天体验营改为全库通刷（每天 35 题、14 天做满 490 题），第 3 步同步改写。
+   v6.77：第 7 步「装到桌面」。原来只有「我的」页里一张卡，新用户根本翻不到，
+           而装到桌面是这类网页应用唯一能当 App 用的方式，放到引导收尾正好。
+           点按钮直接复用 hmEntry() 的分平台文案，不重写第二套步骤。
    只在首次自动弹（localStorage + cookie + sessionStorage 三重兜底）；
    之后任何时候都能从「我的 → 设置与隐私 → 新手引导」重看，也能在那里关掉自动弹出。
    引导打开期间把 3D 星图暂停（G.active=false），省电也省帧——它被盖住了，没必要继续画。 */
 (function () {
   var KEY = 'xfyy_guide_v1';
-  var GD = { step: 0, total: 6, open: false };
+  var GD = { step: 0, total: 7, open: false };
   var lastHtml = '';
 
   var TABS = [
@@ -32817,10 +33059,17 @@ else setTimeout(ckBoot, 0);
         ['粘贴就恢复', '新设备打开同一页，点「粘贴恢复」把那段文字贴回去；按「合并」接回，不会覆盖你现在已有的成绩。'],
         ['请自己留存', '备份码可长按全选复制，也能「保存为文件」；谁拿到都能恢复，建议存进备忘录或发给自己。']
       ],
-      tip: '这一张卡就够了：生成一段文字带走，粘贴一段文字接回。',
-      cta: '去恢复旧记录',
-      ctaFn: 'gdSkip()',
-      alt: '先随便逛逛',
+      tip: '这一张卡就够了：生成一段文字带走，粘贴一段文字接回。'
+    },
+    {
+      /* v6.78：这一段只留一个按钮 + 一个「跳过」。
+         装不装是用户的事，不该用三行说明 + 平台步骤把人按在这里读完；
+         真正点了「添加到桌面」再由 hmEntry() 按平台给步骤，那时候才需要文字。 */
+      k: 'profile', ic: '📲', minimal: true, title: '',
+      items: [],
+      cta: '添加到桌面',
+      ctaFn: 'gdInstall()',
+      alt: '跳过',
       altFn: 'gdClose()'
     }
   ];
@@ -32849,7 +33098,7 @@ else setTimeout(ckBoot, 0);
       +   '<div class="gd-opt primary" onclick="gdTour()">'
       +     '<div class="gd-oi">🧭</div>'
       +     '<div class="gd-om"><div class="gd-ot">我是新手，带我逛一圈</div>'
-      +       '<div class="gd-os">6 步讲清每个模块能干什么、怎么点</div></div>'
+      +       '<div class="gd-os">7 步走完五个模块，最后一步把图标放到手机桌面</div></div>'
       +     '<div class="gd-arrow">›</div>'
       +   '</div>'
       +   '<div class="gd-opt" onclick="gdSkip()">'
@@ -32878,6 +33127,21 @@ else setTimeout(ckBoot, 0);
     var ctaFn = s.ctaFn || (i < GD.total ? 'gdNext()' : 'gdClose()');
     var altLabel = s.alt || (i < GD.total ? '跳过引导' : '');
     var altFn = s.altFn || 'gdClose()';
+
+    /* v6.78：极简步（目前只有「装到桌面」）。没有标题、没有要点、没有 tip，
+       屏幕中间只留一个图标、一个按钮、一行「跳过」——不装也能正常用，
+       所以不给它一屏说明去劝人。 */
+    if (s.minimal) {
+      return topBar()
+        + chips
+        + '<div class="gd-min">'
+        +   '<div class="gd-fig">' + s.ic + '</div>'
+        +   '<div class="gd-actions">'
+        +     '<div class="btn" onclick="' + ctaFn + '">' + ctaLabel + '</div>'
+        +     (altLabel ? '<div class="gd-skip" onclick="' + altFn + '">' + altLabel + '</div>' : '')
+        +   '</div>'
+        + '</div>';
+    }
 
     return topBar()
       + chips
@@ -32978,6 +33242,10 @@ else setTimeout(ckBoot, 0);
   window.gdOpen = open;
   window.gdClose = function () { close(true); };
   window.gdSkip = skip;
+  /* 引导第 7 步的「添加到桌面」：直接复用「我的」页那套分平台弹层（hmEntry）。
+     安卓拿到 beforeinstallprompt 就弹系统安装框，iOS / 微信各自走对应文案，
+     引导里不再写第二套步骤，免得两处说法慢慢走偏。 */
+  window.gdInstall = function () { if (typeof hmEntry === 'function') hmEntry(); };
   window.gdTour = function () { GD.step = 1; paint(); };
   window.gdNext = function () { if (GD.step < GD.total) { GD.step++; paint(); } else close(true); };
   window.gdPrev = function () {
