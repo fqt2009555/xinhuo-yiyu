@@ -469,9 +469,6 @@
   }
   .qa-new:active { background:rgba(180,160,255,.20); transform:scale(.96); }
   .phone.day .qa-new { color:#2B5BD7; border-color:rgba(59,111,224,.35); background:rgba(59,111,224,.08); }
-  .qa-rounds { font-size:calc(11px * var(--fz)); color:var(--muted); white-space:nowrap; }
-  .qa-rounds.limit { color:#e74c3c; font-weight:700; }
-  .qa-rounds.near { color:#e0932f; font-weight:700; }
   /* 接近上限的温和提醒：放在对话流上方，不遮挡已读内容 */
   .qa-warn {
     font-size:calc(11.5px * var(--fz)); line-height:1.6; color:#f0c98a;
@@ -1676,7 +1673,7 @@
     <span id="navTitle">薪火医语</span>
     <!-- v6.48：版本号挪进顶栏右侧空白区。原来挂在 .phone 上 bottom:6px，
          正好压在底部标签栏的「我的」上（真机截图实测）。 -->
-    <span class="ver" title="构建标识">v6.84</span>
+    <span class="ver" title="构建标识">v6.85</span>
   </div>
 
   <div class="screen" id="screen"></div>
@@ -25338,9 +25335,9 @@ function initAI(){
 function cleanUserInput(q){
   return (q||'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,200);
 }
-/* ===== 多轮上下文（v6.37 / v6.41 扩到 10 轮） =====
-   单场对话上限就是 10 轮，所以这里直接把最近 10 组「提问 + 回答」全带上，做到场内全程记得。
-   每条回答截断 200 字：本地科普全文动辄上千字，不截断会把 prompt 撑爆；10×200≈2000 字，
+/* ===== 多轮上下文（v6.37 / v6.41 扩到 10 轮 / v6.86 收到 5 轮） =====
+   单场上限 5 轮，这里仍保留最近 10 组的容量，实际不会超过 5 组，做到场内全程记得。
+   每条回答截断 200 字：本地科普全文动辄上千字，不截断会把 prompt 撑爆；5×200≈1000 字，
    加上 system 与本地资料仍在模型舒适区内。
    三闸门仍然只对「本轮提问」判定（见 sendQA），历史绝不参与闸门判断——
    否则用户可以「先说一句院史、再问症状」绕过闸门 A/B，这是安全底线。 */
@@ -25396,7 +25393,7 @@ function callModel(q, ctx, onChunk){
 function aiErrText(err){
   var code=(err && err.error && err.error.code) || (err && err.code) || '';
   /* v6.84：服务端限流/熔断的四种码，先说人话，再说明已降级 */
-  if(code==='quota_ip_day') return '今天的 AI 问答次数用完了（每个访客每天 10 次），明天自动恢复；已改用健康知识库作答。';
+  if(code==='quota_ip_day') return '今天的 AI 问答次数用完了（每个访客每天 5 次），明天自动恢复；已改用健康知识库作答。';
   if(code==='quota_ip_min'||code==='quota_inflight') return '问得有点快，歇几秒再问；已改用健康知识库作答。';
   if(code==='breaker_open'||code==='quota_global_day') return 'AI 服务正忙（已启动保护），已改用健康知识库作答，稍后自动恢复。';
   if(AI && /^quota_/.test(code)) return 'AI 服务额度暂时用尽，已为你切换到健康知识库作答。';
@@ -25491,8 +25488,9 @@ function renderQA(){
   var rounds=qaRounds(), atLimit=rounds>=QA_MAX_ROUNDS;
   /* 接近上限就提前说，而不是等输入框突然变灰——用户需要时间准备 */
   var nearLimit = !atLimit && rounds>=QA_WARN_ROUNDS;
-  html+='<div class="qa-bar"><span class="qa-new" onclick="newChat()">🔄 新对话</span>'
-      +'<span class="qa-rounds'+(atLimit?' limit':(nearLimit?' near':''))+'">已问答 '+rounds+'/'+QA_MAX_ROUNDS+' 轮</span></div>';
+  /* v6.86：按用户要求去掉「已问答 N/10 轮」计数器，只留「新对话」入口。
+     上限逻辑（满轮总结卡 / 输入框禁用）不变，只是不再把内部计数显示给用户。 */
+  html+='<div class="qa-bar"><span class="qa-new" onclick="newChat()">🔄 新对话</span></div>';
   /* 接近上限的提醒放在对话流上方：既不遮挡已读内容，又能被看见 */
   if(nearLimit){
     html+='<div class="qa-warn">还可再问 '+(QA_MAX_ROUNDS-rounds)+' 问。到上限后会自动整理这段对话的要点，'
@@ -25536,9 +25534,9 @@ function askQuick(q){ inputVal=q; var i=document.getElementById('qaInput'); if(i
 /* ===== 单场对话轮数上限（v6.40） =====
    公开链接谁都能问，不限轮数会被人刷爆额度。单场对话最多 QA_MAX_ROUNDS 轮（一问一答为一轮），
    到上限后输入框禁用、自动弹出总结卡。开新对话把 messages 重置为欢迎语。 */
-var QA_MAX_ROUNDS=10;
-/* 到上限前 3 轮开始提醒：太早提醒会打断，太晚提醒用户来不及准备 */
-var QA_WARN_ROUNDS=7;
+var QA_MAX_ROUNDS=5;
+/* 到上限前 2 轮开始提醒：太早提醒会打断，太晚提醒用户来不及准备 */
+var QA_WARN_ROUNDS=3;
 function qaRounds(){
   var n=0;
   for(var i=0;i<messages.length;i++) if(messages[i].role==='user') n++;
@@ -25546,7 +25544,7 @@ function qaRounds(){
 }
 
 /* ===== 对话记忆承接 + 总结复制（v6.41） =====
-   满 10 轮后自动生成要点摘要（纯本地字符串拼接，零模型调用、零积分）：
+   满 5 轮后自动生成要点摘要（纯本地字符串拼接，零模型调用、零积分）：
      · 「复制总结」把摘要写进剪贴板，用户可留档或贴到别处；
      · 「带记忆开新对话」把摘要存进 carryOver，下一场对话通过 system 上下文注入，
        不用手动粘贴就能承接前文。
@@ -25652,9 +25650,9 @@ function qaLimitBox(){
 /* ===== 本地每日调用上限 =====
    线上链接是公开的，任何人提问都花「作品作者账户」的额度。这里按浏览器做一层软限制，
    超限自动回落本地科普库，避免答辩/展示期间被反复刷爆。
-   v6.84：60 次 → 10 次/天（用户要求）。注意这只约束单个浏览器，
-   真正的保护在服务端：单 IP 每天 12 次 + 每分钟 6 次 + 并发 2 + 全局日上限 1500 + 熔断。 */
-var AI_DAY_LIMIT=10;
+   v6.85：10 次 → 5 次/天（用户要求）。注意这只约束单个浏览器，
+   真正的保护在服务端：单 IP 每天 6 次 + 每分钟 6 次 + 并发 2 + 全局日上限 1500 + 熔断。 */
+var AI_DAY_LIMIT=5;
 function aiQuotaLeft(){
   var k='xfyy_ai_day';
   try{
@@ -27184,7 +27182,7 @@ function timeoutWrong(){
 }
 
 /* 版本号：显示在「我的」页底部，用来确认手机上打开的是不是最新版（缓存排查用） */
-var APP_VER='v6.84';
+var APP_VER='v6.86';
 /* 右下角构建标识跟着版本号走：以前写死在 HTML 里，升版会忘了改，截图对不上号 */
 (function(){
   function sync(){ var el=document.querySelector('.ver'); if(el) el.textContent=APP_VER; }
