@@ -1676,7 +1676,7 @@
     <span id="navTitle">薪火医语</span>
     <!-- v6.48：版本号挪进顶栏右侧空白区。原来挂在 .phone 上 bottom:6px，
          正好压在底部标签栏的「我的」上（真机截图实测）。 -->
-    <span class="ver" title="构建标识">v6.83</span>
+    <span class="ver" title="构建标识">v6.84</span>
   </div>
 
   <div class="screen" id="screen"></div>
@@ -25395,6 +25395,10 @@ function callModel(q, ctx, onChunk){
 /* 按错误码分类给出可读提示（不暴露后端细节） */
 function aiErrText(err){
   var code=(err && err.error && err.error.code) || (err && err.code) || '';
+  /* v6.84：服务端限流/熔断的四种码，先说人话，再说明已降级 */
+  if(code==='quota_ip_day') return '今天的 AI 问答次数用完了（每个访客每天 10 次），明天自动恢复；已改用健康知识库作答。';
+  if(code==='quota_ip_min'||code==='quota_inflight') return '问得有点快，歇几秒再问；已改用健康知识库作答。';
+  if(code==='breaker_open'||code==='quota_global_day') return 'AI 服务正忙（已启动保护），已改用健康知识库作答，稍后自动恢复。';
   if(AI && /^quota_/.test(code)) return 'AI 服务额度暂时用尽，已为你切换到健康知识库作答。';
   if(code==='login_required'||/^auth_/.test(code)) return 'AI 模型通道未获平台授权（需登录），已切换到健康知识库作答。';
   if(/^(gateway_|model_)/.test(code)) return 'AI 服务暂时不可用，已切换到健康知识库作答，可稍后重试。';
@@ -25647,9 +25651,10 @@ function qaLimitBox(){
 
 /* ===== 本地每日调用上限 =====
    线上链接是公开的，任何人提问都花「作品作者账户」的额度。这里按浏览器做一层软限制，
-   超限自动回落本地科普库，避免答辩/展示期间被反复刷爆。注意：这只约束单个浏览器，
-   真正的全局保护由云端限流（quota_rate_limited）负责。 */
-var AI_DAY_LIMIT=60;
+   超限自动回落本地科普库，避免答辩/展示期间被反复刷爆。
+   v6.84：60 次 → 10 次/天（用户要求）。注意这只约束单个浏览器，
+   真正的保护在服务端：单 IP 每天 12 次 + 每分钟 6 次 + 并发 2 + 全局日上限 1500 + 熔断。 */
+var AI_DAY_LIMIT=10;
 function aiQuotaLeft(){
   var k='xfyy_ai_day';
   try{
@@ -27179,7 +27184,7 @@ function timeoutWrong(){
 }
 
 /* 版本号：显示在「我的」页底部，用来确认手机上打开的是不是最新版（缓存排查用） */
-var APP_VER='v6.83';
+var APP_VER='v6.84';
 /* 右下角构建标识跟着版本号走：以前写死在 HTML 里，升版会忘了改，截图对不上号 */
 (function(){
   function sync(){ var el=document.querySelector('.ver'); if(el) el.textContent=APP_VER; }
